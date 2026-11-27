@@ -1,7 +1,10 @@
 use std::{
     env,
+    fs::File,
     path::{Path, PathBuf},
 };
+
+use memmap2::Mmap;
 
 fn main() {
     let usage_message = "usage: tokenizer <path>";
@@ -33,4 +36,15 @@ fn list_txt_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 fn is_txt(path: &Path) -> bool {
     path.extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
+}
+
+fn _map_file(path: &Path) -> std::io::Result<Option<Mmap>> {
+    let file = File::open(path)?;
+    let len = file.metadata()?.len();
+    if len == 0 {
+        return Ok(None);
+    }
+    // SAFETY: we assume that no other process modifies or truncates the file while it's mapped
+    let mmap = unsafe { Mmap::map(&file)? };
+    Ok(Some(mmap))
 }
