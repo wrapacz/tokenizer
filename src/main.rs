@@ -1,4 +1,7 @@
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 fn main() {
     let usage_message = "usage: tokenizer <path>";
@@ -6,14 +9,15 @@ fn main() {
         eprintln!("{}", usage_message);
         std::process::exit(1);
     });
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entr) => entr,
-        Err(err) => {
-            eprintln!("cannot read: {dir}: {err}");
-            std::process::exit(1);
-        }
-    };
-    let txt_files: Vec<PathBuf> = entries
+    let _txt_files = list_txt_files(Path::new(&dir)).unwrap_or_else(|err| {
+        eprintln!("cannot read {dir}: {err}");
+        std::process::exit(1);
+    });
+}
+
+fn list_txt_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let entries = std::fs::read_dir(dir)?;
+    let files = entries
         .filter_map(|entry| match entry {
             Ok(e) => Some(e.path()),
             Err(err) => {
@@ -21,11 +25,12 @@ fn main() {
                 None
             }
         })
-        .filter(|path| {
-            path.is_file()
-                && path
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
-        })
+        .filter(|path| path.is_file() && is_txt(path))
         .collect();
+    Ok(files)
+}
+
+fn is_txt(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
 }
