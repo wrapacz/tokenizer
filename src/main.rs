@@ -48,3 +48,71 @@ fn _map_file(path: &Path) -> std::io::Result<Option<Mmap>> {
     let mmap = unsafe { Mmap::map(&file)? };
     Ok(Some(mmap))
 }
+
+#[allow(dead_code)]
+fn words(data: &[u8]) -> Vec<&[u8]> {
+    let mut start: Option<usize> = None;
+    let mut words: Vec<&[u8]> = Vec::new();
+    for (index, &input_byte) in data.iter().enumerate() {
+        match (start, is_word(input_byte)) {
+            (None, true) => start = Some(index),
+            (Some(s), false) => {
+                words.push(&data[s..index]);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        words.push(&data[s..])
+    }
+    words
+}
+
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'\'' || b >= 0x80
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_input_has_no_words() {
+        assert!(words(b"").is_empty());
+    }
+
+    #[test]
+    fn single_word() {
+        assert_eq!(words(b"test"), vec![b"test".as_slice()]);
+    }
+
+    #[test]
+    fn splits_on_spaces() {
+        assert_eq!(
+            words(b"hello world"),
+            vec![b"hello".as_slice(), b"world".as_slice()]
+        );
+    }
+
+    #[test]
+    fn ignores_leading_and_trailing_separators() {
+        assert_eq!(words(b"  a  b  "), vec![b"a".as_slice(), b"b".as_slice()]);
+    }
+
+    #[test]
+    fn splits_on_punctuation() {
+        assert_eq!(
+            words(b"a,b;c"),
+            vec![b"a".as_slice(), b"b".as_slice(), b"c".as_slice()]
+        );
+    }
+
+    #[test]
+    fn word_at_end_of_input_is_kept() {
+        assert_eq!(
+            words(b"x   is trailing"),
+            vec![b"x".as_slice(), b"is".as_slice(), b"trailing".as_slice()]
+        );
+    }
+}
