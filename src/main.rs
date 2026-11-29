@@ -12,10 +12,22 @@ fn main() {
         eprintln!("{}", usage_message);
         std::process::exit(1);
     });
-    let _txt_files = list_txt_files(Path::new(&dir)).unwrap_or_else(|err| {
+    let txt_files = list_txt_files(Path::new(&dir)).unwrap_or_else(|err| {
         eprintln!("cannot read {dir}: {err}");
         std::process::exit(1);
     });
+    for file in &txt_files {
+        match map_file(file) {
+            Ok(Some(mem_map)) => {
+                let word_list = words(&mem_map);
+                eprintln!("file: {}, word count: {}", file.display(), word_list.len())
+            }
+            Ok(None) => {} // empty file
+            Err(err) => {
+                eprintln!("cannot map {}: {err}", file.display())
+            }
+        }
+    }
 }
 
 fn list_txt_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
@@ -38,7 +50,7 @@ fn is_txt(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
 }
 
-fn _map_file(path: &Path) -> std::io::Result<Option<Mmap>> {
+fn map_file(path: &Path) -> std::io::Result<Option<Mmap>> {
     let file = File::open(path)?;
     let len = file.metadata()?.len();
     if len == 0 {
@@ -49,7 +61,6 @@ fn _map_file(path: &Path) -> std::io::Result<Option<Mmap>> {
     Ok(Some(mmap))
 }
 
-#[allow(dead_code)]
 fn words(data: &[u8]) -> Vec<&[u8]> {
     let mut start: Option<usize> = None;
     let mut words: Vec<&[u8]> = Vec::new();
